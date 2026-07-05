@@ -17,7 +17,7 @@ from services.push_message import push_failure_message, push_message
 from services.status_service import load_status
 
 
-def _sleep_with_heartbeat(config: dict, wait_seconds: int, heartbeat_seconds: int = 1800) -> None:
+def _sleep_with_heartbeat(config: dict, wait_seconds: int, heartbeat_seconds: int = 3600) -> None:
     remaining = max(int(wait_seconds), 0)
     if remaining <= 0:
         return

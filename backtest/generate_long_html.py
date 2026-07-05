@@ -548,11 +548,12 @@ def backtest_long_refined(
     enable_streak_sizing=False, # enable dynamic position sizing by win/loss streak
     win_streak_threshold=2,     # start increasing size after this many consecutive wins
     loss_streak_threshold=2,    # start decreasing size after this many consecutive losses
-    base_position_size=1.0,     # baseline entry size in BTC
-    win_streak_increment=0.2,   # +BTC per extra consecutive win after win threshold
-    loss_streak_decrement=0.2,  # -BTC per extra consecutive loss after loss threshold
-    max_position_size=2.0,      # hard cap of position size in BTC
-    min_position_size=0.0,      # hard floor of position size in BTC
+    base_position_usd=200.0,    # baseline entry size in USD
+    add_position_usd=50.0,      # add-on position size in USD for subsequent entries
+    win_streak_increment=0.0,   # additional USD per extra consecutive win after win threshold
+    loss_streak_decrement=0.0,  # reduced USD per extra consecutive loss after loss threshold
+    max_position_usd=1000.0,    # hard cap of total USD position size per entry
+    min_position_usd=0.0,       # hard floor of USD position size
 ):
     position_queue = []
     trades = []
@@ -564,19 +565,26 @@ def backtest_long_refined(
         sell_price = row.get("sell_signal")
 
         if pd.notna(buy_price) and buy_price > 0:
-            position_size = base_position_size
+            if not position_queue:
+                position_size_usd = base_position_usd
+            else:
+                position_size_usd = add_position_usd
+
             if enable_streak_sizing:
                 if consecutive_wins >= win_streak_threshold:
                     exceed_wins = consecutive_wins - win_streak_threshold + 1
-                    position_size += exceed_wins * win_streak_increment
+                    position_size_usd += exceed_wins * win_streak_increment
                 if consecutive_losses >= loss_streak_threshold:
                     exceed_losses = consecutive_losses - loss_streak_threshold + 1
-                    position_size -= exceed_losses * loss_streak_decrement
-                position_size = min(max_position_size, max(min_position_size, position_size))
+                    position_size_usd -= exceed_losses * loss_streak_decrement
+                position_size_usd = min(max_position_usd, max(min_position_usd, position_size_usd))
+
+            position_size_btc = float(position_size_usd) / float(buy_price) if buy_price else 0.0
             position_queue.append({
                 "entry_price": buy_price,
                 "entry_time": idx,
-                "position_size": float(position_size),
+                "position_size_usd": float(position_size_usd),
+                "position_size": float(position_size_btc),
             })
 
         if pd.notna(sell_price) and sell_price > 0:
@@ -687,18 +695,17 @@ if __name__ == "__main__":
             df_4h=df_4h,
             fee_rate=0.0004,            # 手续费率（单边）
             enable_streak_sizing=False,  # 是否开启连赢/连亏动态仓位
-            win_streak_threshold=2,     # 连续盈利达到该值后，后续每单递增仓位
-            loss_streak_threshold=2,    # 连续亏损达到该值后，后续每单递减仓位
-            base_position_size=1.0,     # 基准开仓数量（BTC）
-            win_streak_increment=0.2,   # 连赢触发后每单递增数量（BTC）
-            loss_streak_decrement=0.2,  # 连亏触发后每单递减数量（BTC）
-            max_position_size=1.4,      # 开仓数量上限（BTC）
-            min_position_size=0.0,      # 开仓数量下限（BTC）
+            base_position_usd=2000.0,    # 基准开仓金额（USD）
+            add_position_usd=300.0,      # 每次加仓金额（USD）
+            win_streak_increment=0.0,
+            loss_streak_decrement=0.0,
+            max_position_usd=4000.0,
+            min_position_usd=0.0,
         )
         generate_interactive_html_with_dashboard(df_4h, report_stats)
 
         print("\n" + "=" * 40)
-        print("BTC 每次固定 1 BTC 做多回测报告 (绝对金额)")
+        print("每次基准仓位 2000 USD、加仓 300 USD 的 BTC 多头回测报告")
         print("=" * 40)
         for key, value in report_stats.items():
             if key == "trades_df":

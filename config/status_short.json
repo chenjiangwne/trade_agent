@@ -1,12 +1,12 @@
 {
-  "position_status": "flat",
-  "current_phase": "idle",
-  "entry_price": 0.0,
-  "entry_time": "",
-  "last_action": "HOLD",
-  "last_score": 0.0,
-  "last_entry_score": 0.0,
-  "initial_entry_price": 0.0,
-  "initial_stop_price": 0.0,
+  "position_status": "short",
+  "current_phase": "entry_check",
+  "entry_price": 62549.0,
+  "entry_time": "2026-07-04T12:00:00",
+  "last_action": "SHORT",
+  "last_score": 38.0,
+  "last_entry_score": 38.0,
+  "initial_entry_price": 62549.0,
+  "initial_stop_price": 63683.857142857145,
   "peak_rr": 0.0
 }

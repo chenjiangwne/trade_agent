@@ -5,7 +5,7 @@ basic:
   timeframe_4h: 4h
   timeframe_daily: 1d
   buypoint:
-    short: 40
+    short: 38
     long: 34
   buypoint_step:
     short: 100

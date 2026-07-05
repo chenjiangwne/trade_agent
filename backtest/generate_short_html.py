@@ -56,10 +56,6 @@ def _add_trade_interval_shapes(fig, trades_df: pd.DataFrame) -> None:
 
 
 def generate_interactive_html_with_dashboard(df, backtest_report, output_name="strategy_backtest_dashboard_short.html"):
-    """
-    df: 包含 K 线、买卖信号、EMA/BB 等指标的 DataFrame
-    backtest_report: BacktestEngine().run_from_df() 返回的统计字典
-    """
     logger.info("---- Start Generating Interactive HTML Report with Dashboard ----")
 
     df = df.copy()
@@ -75,7 +71,6 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
 
     trades_df = backtest_report.get("trades_df") if isinstance(backtest_report, dict) else None
 
-    # 开启主图的双 Y 轴支持
     fig = make_subplots(
         rows=2,
         cols=1,
@@ -100,9 +95,8 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
             low=df["low"],
             close=df["close"],
             name="BTC/USDT",
-            increasing=dict(line=dict(color=increasing_color, width=1.4), fillcolor=increasing_color),
-            decreasing=dict(line=dict(color=decreasing_color, width=1.4), fillcolor=decreasing_color),
-            whiskerwidth=0.9,
+            increasing=dict(line=dict(color=increasing_color, width=1), fillcolor=increasing_color),
+            decreasing=dict(line=dict(color=decreasing_color, width=1), fillcolor=decreasing_color),
         ),
         row=1,
         col=1,
@@ -124,8 +118,8 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
                     y=df[col],
                     mode="lines",
                     name=label,
-                    line=dict(width=0.95, color=_pick_series_color(col)),
-                    opacity=0.82,
+                    line=dict(width=1.4, color=_pick_series_color(col)),
+                    opacity=0.95,
                     hovertemplate=f"{label}: %{{y:.2f}}<extra></extra>",
                 ),
                 row=1,
@@ -135,12 +129,10 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
 
     _add_trade_interval_shapes(fig, trades_df)
 
-    # 绘制资金曲线（均线风格的连续折线）
     if trades_df is not None and not trades_df.empty:
         if "equity" not in trades_df.columns:
             trades_df["equity"] = trades_df["profit_abs"].cumsum()
 
-        # 添加一个初始点（首次入场的时间点，资金为 0）
         first_entry = trades_df["entry_time"].iloc[0]
         eq_x = [first_entry] + trades_df["exit_time"].tolist()
         eq_y = [0.0] + trades_df["equity"].tolist()
@@ -154,7 +146,7 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
                 name="Cumulative PnL (Left Axis)",
                 line=dict(color="#fbbf24", width=1.6),
                 opacity=0.85,
-                hovertemplate="累计盈亏<br>时间: %{x}<br>盈亏(USD): %{y:.2f}<extra></extra>"
+                hovertemplate="累计盈亏<br>时间: %{x}<br>盈亏(USD): %{y:.2f}<extra></extra>",
             ),
             row=1,
             col=1,
@@ -164,14 +156,8 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
     buy_series = df["buy_signal"] if "buy_signal" in df.columns else pd.Series(index=df.index, dtype=float)
     buy_signals = df[buy_series.notna()]
     if not buy_signals.empty:
-        buy_marker_x = [
-            df.loc[index, "timestamp"]
-            for index in buy_signals.index
-        ]
-        buy_marker_y = [
-            df.loc[index, "high"] * 1.002
-            for index in buy_signals.index
-        ]
+        buy_marker_x = [df.loc[index, "timestamp"] for index in buy_signals.index]
+        buy_marker_y = [df.loc[index, "low"] * 0.994 for index in buy_signals.index]
         buy_customdata = buy_signals[["timestamp", "buy_signal"]].to_numpy()
         fig.add_trace(
             go.Scattergl(
@@ -179,18 +165,18 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
                 y=buy_marker_y,
                 customdata=buy_customdata,
                 mode="markers",
-                name="Short Entry",
+                name="short Entry",
                 marker=dict(
-                    symbol="triangle-down",
+                    symbol="triangle-up",
                     size=24,
                     color="#facc15",
                     line=dict(width=3, color="#020617"),
                 ),
-                text=["做空入场"] * len(buy_signals),
-                textposition="top center",
+                text=["做多入场"] * len(buy_signals),
+                textposition="bottom center",
                 textfont=dict(size=12, color="#facc15"),
                 hovertemplate=(
-                    "SHORT ENTRY<br>"
+                    "short ENTRY<br>"
                     "标记K线: %{x}<br>"
                     "信号K线: %{customdata[0]}<br>"
                     "入场价: %{customdata[1]:.2f}<extra></extra>"
@@ -205,14 +191,8 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
     sell_signals = df[sell_series.notna()].copy()
     if not sell_signals.empty:
         sell_signal_types = sell_signals["sell_signal_type"] if "sell_signal_type" in sell_signals.columns else pd.Series("EXIT_SIGNAL", index=sell_signals.index)
-        sell_marker_x = [
-            df.loc[index, "timestamp"]
-            for index in sell_signals.index
-        ]
-        sell_marker_y = [
-            df.loc[index, "low"] * 0.998
-            for index in sell_signals.index
-        ]
+        sell_marker_x = [df.loc[index, "timestamp"] for index in sell_signals.index]
+        sell_marker_y = [df.loc[index, "high"] * 1.006 for index in sell_signals.index]
         hard_stop_mask = sell_signal_types.eq("HARD_STOP")
         normal_exit_mask = ~hard_stop_mask
 
@@ -225,18 +205,18 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
                     y=[y for y, keep in zip(sell_marker_y, normal_exit_mask.tolist()) if keep],
                     customdata=normal_customdata,
                     mode="markers",
-                    name="Short Exit",
+                    name="short Exit",
                     marker=dict(
-                        symbol="triangle-up",
+                        symbol="triangle-down",
                         size=22,
                         color="#38bdf8",
                         line=dict(width=3, color="#020617"),
                     ),
-                    text=["做空出场"] * len(normal_sell_signals),
-                    textposition="bottom center",
+                    text=["做空平仓"] * len(normal_sell_signals),
+                    textposition="top center",
                     textfont=dict(size=12, color="#38bdf8"),
                     hovertemplate=(
-                        "SHORT EXIT<br>"
+                        "short EXIT<br>"
                         "标记K线: %{x}<br>"
                         "信号K线: %{customdata[0]}<br>"
                         "出场价: %{customdata[1]:.2f}<extra></extra>"
@@ -258,13 +238,13 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
                     mode="markers",
                     name="Hard Stop",
                     marker=dict(
-                        symbol="triangle-up",
+                        symbol="triangle-down",
                         size=22,
                         color="#ef4444",
                         line=dict(width=3, color="#020617"),
                     ),
                     text=["硬止损出场"] * len(hard_stop_signals),
-                    textposition="bottom center",
+                    textposition="top center",
                     textfont=dict(size=12, color="#ef4444"),
                     hovertemplate=(
                         "HARD STOP<br>"
@@ -298,7 +278,7 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
         height=920,
         hovermode="x unified",
         dragmode="pan",
-        margin=dict(t=28, b=28, l=54, r=54), 
+        margin=dict(t=28, b=28, l=54, r=54),
         xaxis_rangeslider_visible=False,
         transition=dict(duration=0),
         legend=dict(
@@ -344,8 +324,7 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
         row=2,
         col=1,
     )
-    
-    # Y 轴配置
+
     fig.update_yaxes(
         showgrid=True,
         gridcolor=grid_color,
@@ -355,7 +334,6 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
         row=1,
         col=1,
     )
-    # 副 Y 轴配置 (资金曲线)
     fig.update_yaxes(
         showgrid=False,
         zeroline=True,
@@ -363,10 +341,9 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
         tickfont=dict(color="#fbbf24", size=11),
         side="left",
         secondary_y=True,
-        row=1, 
-        col=1
+        row=1,
+        col=1,
     )
-    
     fig.update_yaxes(
         showgrid=True,
         gridcolor=grid_color,
@@ -376,7 +353,6 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
         col=1,
     )
 
-    # 提取新的绝对金额指标
     total_trades = _safe_metric(backtest_report, "总交易次数", default=0)
     win_rate = _safe_metric(backtest_report, "胜率", default="0%")
     net_profit = _safe_metric(backtest_report, "总净利润", default="0")
@@ -563,25 +539,22 @@ def generate_interactive_html_with_dashboard(df, backtest_report, output_name="s
     with open(output_name, "w", encoding="utf-8") as f:
         f.write(final_html_content)
 
-    logger.success(f"Interactive dashboard generated: {{os.path.abspath(output_name)}}")
+    logger.success(f"Interactive dashboard generated: {os.path.abspath(output_name)}")
 
 
 def backtest_short_refined(
     df_4h,
     fee_rate=0.0004,            # single-side fee rate per trade leg
-    enable_streak_sizing=True,  # enable dynamic position sizing by win/loss streak
+    enable_streak_sizing=False, # enable dynamic position sizing by win/loss streak
     win_streak_threshold=2,     # start increasing size after this many consecutive wins
     loss_streak_threshold=2,    # start decreasing size after this many consecutive losses
-    base_position_size=1.0,     # baseline entry size in BTC
-    win_streak_increment=0.2,   # +BTC per extra consecutive win after win threshold
-    loss_streak_decrement=0.2,  # -BTC per extra consecutive loss after loss threshold
-    max_position_size=2.0,      # hard cap of position size in BTC
-    min_position_size=0.0,      # hard floor of position size in BTC
+    base_position_usd=200.0,    # baseline entry size in USD
+    add_position_usd=50.0,      # add-on position size in USD for subsequent entries
+    win_streak_increment=0.0,   # additional USD per extra consecutive win after win threshold
+    loss_streak_decrement=0.0,  # reduced USD per extra consecutive loss after loss threshold
+    max_position_usd=1000.0,    # hard cap of total USD position size per entry
+    min_position_usd=0.0,       # hard floor of USD position size
 ):
-    """
-    完善后的指标计算方法 (基准 1 BTC，连续两单亏损后下一单每次递减 0.2 BTC，绝对金额统计)
-    fee_rate: 单边手续费，默认万四
-    """
     position_queue = []
     trades = []
     consecutive_wins = 0
@@ -591,24 +564,29 @@ def backtest_short_refined(
         buy_price = row.get("buy_signal")
         sell_price = row.get("sell_signal")
 
-        # 做空入场
         if pd.notna(buy_price) and buy_price > 0:
-            position_size = base_position_size
+            if not position_queue:
+                position_size_usd = base_position_usd
+            else:
+                position_size_usd = add_position_usd
+
             if enable_streak_sizing:
                 if consecutive_wins >= win_streak_threshold:
                     exceed_wins = consecutive_wins - win_streak_threshold + 1
-                    position_size += exceed_wins * win_streak_increment
+                    position_size_usd += exceed_wins * win_streak_increment
                 if consecutive_losses >= loss_streak_threshold:
                     exceed_losses = consecutive_losses - loss_streak_threshold + 1
-                    position_size -= exceed_losses * loss_streak_decrement
-                position_size = min(max_position_size, max(min_position_size, position_size))
+                    position_size_usd -= exceed_losses * loss_streak_decrement
+                position_size_usd = min(max_position_usd, max(min_position_usd, position_size_usd))
+
+            position_size_btc = float(position_size_usd) / float(buy_price) if buy_price else 0.0
             position_queue.append({
                 "entry_price": buy_price,
                 "entry_time": idx,
-                "position_size": float(position_size),
+                "position_size_usd": float(position_size_usd),
+                "position_size": float(position_size_btc),
             })
 
-        # 做空平仓
         if pd.notna(sell_price) and sell_price > 0:
             while position_queue:
                 trade_info = position_queue.pop(0)
@@ -627,7 +605,6 @@ def backtest_short_refined(
                     "position_size": position_size,
                     "profit_abs": net_profit_usd,
                 })
-
                 if net_profit_usd < 0:
                     consecutive_wins = 0
                     consecutive_losses += 1
@@ -637,24 +614,23 @@ def backtest_short_refined(
 
     if not trades:
         return {
-            "总交易次数": 0, "胜率": "0%", "总净利润": "0.00",
-            "平均盈亏": 0, "盈亏比": 0, "最大回撤(USD)": "0.00",
+            "总交易次数": 0,
+            "胜率": "0%",
+            "总净利润": "0.00",
+            "平均盈亏": 0,
+            "盈亏比": 0,
+            "最大回撤(USD)": "0.00",
         }
 
     trades_df = pd.DataFrame(trades)
-
     win_rate = (trades_df["profit_abs"] > 0).mean()
-
     wins = trades_df[trades_df["profit_abs"] > 0]["profit_abs"]
     losses = trades_df[trades_df["profit_abs"] <= 0]["profit_abs"].abs()
     avg_win = wins.mean() if not wins.empty else 0
     avg_loss = losses.mean() if not losses.empty else 0
     rr = (avg_win / avg_loss) if avg_loss != 0 else 0
-
     trades_df["equity"] = trades_df["profit_abs"].cumsum()
-
     total_net_profit = trades_df["profit_abs"].sum()
-
     peak = trades_df["equity"].cummax()
     drawdown_usd = trades_df["equity"] - peak
     max_dd_usd = drawdown_usd.min()
@@ -663,7 +639,7 @@ def backtest_short_refined(
         "总交易次数": len(trades_df),
         "胜率": f"{win_rate:.2%}",
         "总净利润": f"{total_net_profit:,.2f}",
-        "平均盈亏": round(trades_df['profit_abs'].mean(), 2),
+        "平均盈亏": round(trades_df["profit_abs"].mean(), 2),
         "盈亏比": round(rr, 2),
         "最大回撤(USD)": f"{max_dd_usd:,.2f}",
         "trades_df": trades_df,
@@ -719,18 +695,17 @@ if __name__ == "__main__":
             df_4h=df_4h,
             fee_rate=0.0004,            # 手续费率（单边）
             enable_streak_sizing=False,  # 是否开启连赢/连亏动态仓位
-            win_streak_threshold=2,     # 连续盈利达到该值后，后续每单递增仓位
-            loss_streak_threshold=2,    # 连续亏损达到该值后，后续每单递减仓位
-            base_position_size=1.0,     # 基准开仓数量（BTC）
-            win_streak_increment=0.2,   # 连赢触发后每单递增数量（BTC）
-            loss_streak_decrement=0.2,  # 连亏触发后每单递减数量（BTC）
-            max_position_size=1.4,      # 开仓数量上限（BTC）
-            min_position_size=0.0,      # 开仓数量下限（BTC）
+            base_position_usd=10000.0,    # 基准开仓金额（USD）
+            add_position_usd=2000.0,      # 每次加仓金额（USD）
+            win_streak_increment=0.0,
+            loss_streak_decrement=0.0,
+            max_position_usd=20000.0,
+            min_position_usd=0.0,
         )
         generate_interactive_html_with_dashboard(df_4h, report_stats)
 
         print("\n" + "=" * 40)
-        print("BTC 每次固定 1 BTC 回测报告 (绝对金额)")
+        print("每次基准仓位 10000 USD、加仓 2000 USD 的 BTC 做空回测报告")
         print("=" * 40)
         for key, value in report_stats.items():
             if key == "trades_df":
@@ -739,4 +714,4 @@ if __name__ == "__main__":
             else:
                 print(f"{key}: {value}")
     else:
-        logger.warning(f"数据文件 {{four_path}} 不存在。请准备好该文件后运行脚本。")
+        logger.warning(f"数据文件 {four_path} 不存在。请准备好该文件后运行脚本。")

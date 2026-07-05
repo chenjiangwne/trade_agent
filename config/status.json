@@ -1,15 +1,6 @@
 {
   "service_status": "running",
-  "position_status": "flat",
-  "current_phase": "idle",
-  "last_processed_1h_bar_time": "2026-05-11T19:00:00",
-  "last_processed_4h_bar_time": "2026-05-11T16:00:00",
-  "entry_price": 0.0,
-  "entry_time": "",
-  "last_action": "HOLD,HOLD",
-  "last_score": 0.0,
-  "last_entry_score": 0.0,
-  "initial_entry_price": 0.0,
-  "initial_stop_price": 0.0,
-  "peak_rr": 0.0
+  "last_processed_1h_bar_time": "2026-07-04T18:00:00",
+  "last_processed_4h_bar_time": "2026-07-04T12:00:00",
+  "last_action": "SHORT"
 }
