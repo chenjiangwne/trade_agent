@@ -1,6 +1,6 @@
 {
   "service_status": "running",
-  "last_processed_1h_bar_time": "2026-07-04T18:00:00",
-  "last_processed_4h_bar_time": "2026-07-04T12:00:00",
-  "last_action": "SHORT"
+  "last_processed_1h_bar_time": "2026-08-08T12:00:00",
+  "last_processed_4h_bar_time": "2026-08-08T08:00:00",
+  "last_action": "SKIP"
 }
