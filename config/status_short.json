@@ -1,12 +1,12 @@
 {
-  "position_status": "short",
-  "current_phase": "entry_check",
-  "entry_price": 65000.0,
-  "entry_time": "2026-08-08T08:00:00",
+  "position_status": "flat",
+  "current_phase": "exit_check",
+  "entry_price": 0.0,
+  "entry_time": "",
   "last_action": "SKIP",
   "last_score": 46.0,
-  "last_entry_score": 46.0,
-  "initial_entry_price": 65000.0,
-  "initial_stop_price": 65721.5,
+  "last_entry_score": 0.0,
+  "initial_entry_price": 0.0,
+  "initial_stop_price": 0.0,
   "peak_rr": 0.0
 }
