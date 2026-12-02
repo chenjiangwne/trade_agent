@@ -1,10 +1,10 @@
 {
   "position_status": "flat",
-  "current_phase": "exit_check",
+  "current_phase": "idle",
   "entry_price": 0.0,
   "entry_time": "",
   "last_action": "SKIP",
-  "last_score": 46.0,
+  "last_score": 0.0,
   "last_entry_score": 0.0,
   "initial_entry_price": 0.0,
   "initial_stop_price": 0.0,
